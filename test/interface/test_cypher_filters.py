@@ -9,7 +9,7 @@ def test_apply_filters_simple():
 
     assert len(where_clauses) == 1
     # Check that it contains "b.name = $p0_"
-    assert "b.name = $p0_" in where_clauses[0]
+    assert "b.name = $p_0_" in where_clauses[0]
     assert len(params) == 1
     # Since I used id(self), I can't predict the exact param name easily without checking the logic
     # But I can check if the value is correct
@@ -26,8 +26,8 @@ def test_apply_filters_multiple_models():
     where_clauses, params = apply_filters(query_context, filters)
 
     assert len(where_clauses) == 2
-    assert any("f.count > $p0_" in clause for clause in where_clauses)
-    assert any("b.name = $p1_" in clause for clause in where_clauses)
+    assert any("f.count > $p_0_" in clause for clause in where_clauses)
+    assert any("b.name = $p_1_" in clause for clause in where_clauses)
     assert 10 in params.values()
     assert "bar1" in params.values()
 
@@ -45,7 +45,7 @@ def test_apply_filters_and_or():
 
     assert len(where_clauses) == 1
     assert " OR " in where_clauses[0]
-    assert "f.id = $p0_" in where_clauses[0]
+    assert "f.id = $p_0_" in where_clauses[0]
     assert len(params) == 2
 
 
@@ -56,5 +56,5 @@ def test_apply_filters_not():
     where_clauses, params = apply_filters(query_context, filters)
 
     assert len(where_clauses) == 1
-    assert "NOT (f.id = $p0_" in where_clauses[0]
+    assert "NOT (f.id = $p_0_" in where_clauses[0]
     assert params[list(params.keys())[0]] == 1

@@ -71,8 +71,8 @@ class TestMultipleModels:
         where_clauses, params = apply_filters(query_context, filters)
 
         assert len(where_clauses) == 2
-        assert any("b.name = $p0_" in clause for clause in where_clauses)
-        assert any("q.name = $p1_" in clause for clause in where_clauses)
+        assert any("b.name = $p_0_" in clause for clause in where_clauses)
+        assert any("q.name = $p_1_" in clause for clause in where_clauses)
 
 
 class TestApplyIsNullFilter:
@@ -111,9 +111,9 @@ class TestApplyBooleanFunctions:
         where_clauses, params = apply_filters(query_context, filters)
 
         assert len(where_clauses) == 1
-        assert "b.name = $p0_" in where_clauses[0]
+        assert "b.name = $p_0_" in where_clauses[0]
         assert " AND " in where_clauses[0]
-        assert "b.count = $p0_" in where_clauses[0]
+        assert "b.count = $p_0_" in where_clauses[0]
 
     def test_or(self):
         query_context = {"Bar": "b"}
@@ -136,7 +136,7 @@ class TestApplyBooleanFunctions:
         where_clauses, params = apply_filters(query_context, filters)
 
         assert len(where_clauses) == 1
-        assert "NOT (b.name = $p0_" in where_clauses[0]
+        assert "NOT (b.name = $p_0_" in where_clauses[0]
 
 
 class TestApplySearchOperators:
@@ -146,18 +146,18 @@ class TestApplySearchOperators:
         filters = [{"field": "name", "op": "contains", "value": "foo"}]
 
         where_clauses, params = apply_filters(query_context, filters)
-        assert "b.name CONTAINS $p0_" in where_clauses[0]
+        assert "b.name CONTAINS $p_0_" in where_clauses[0]
 
     def test_starts_with(self):
         query_context = {"Bar": "b"}
         filters = [{"field": "name", "op": "starts_with", "value": "foo"}]
 
         where_clauses, params = apply_filters(query_context, filters)
-        assert "b.name STARTS WITH $p0_" in where_clauses[0]
+        assert "b.name STARTS WITH $p_0_" in where_clauses[0]
 
     def test_ends_with(self):
         query_context = {"Bar": "b"}
         filters = [{"field": "name", "op": "ends_with", "value": "foo"}]
 
         where_clauses, params = apply_filters(query_context, filters)
-        assert "b.name ENDS WITH $p0_" in where_clauses[0]
+        assert "b.name ENDS WITH $p_0_" in where_clauses[0]

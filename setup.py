@@ -5,9 +5,6 @@ from setuptools import setup, find_packages
 
 here = os.path.abspath(os.path.dirname(__file__))
 
-with open(os.path.join(here, 'README.rst'), 'r', 'utf-8') as handle:
-    readme = handle.read()
-
 setup(
     name='neo4j-filters',
     version='0.1.0',
@@ -17,7 +14,7 @@ setup(
     author='FoxAlfaBravo',
     url='https://github.com/foxalfabravo/neo4j-filters',
     packages=find_packages(exclude=['test', 'test.*']),
-    python_requires='>=3.7',
+    python_requires='>=3.11',
     install_requires=['neo4j>=5.28.1', 'six>=1.10.0'],
     extras_require={
         'dev': [

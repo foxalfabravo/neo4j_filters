@@ -1,177 +1,166 @@
 # NEO4j filters
 
-> Filter, sort and paginate Neo4j cypher queries. Ideal for exposing these actions over a REST API.
+> Filter, sort and paginate Neo4j Cypher queries. Ideal for exposing these actions over a REST API.
 > Heavily inspired by [sqlalchemy-filters](https://github.com/juliotrigo/sqlalchemy-filters)
 
-Doc to be migrated from sqlalchemy-filters
+This library helps you generate fragments for Cypher queries based on a simple, declarative dictionary format. It's particularly useful for building dynamic queries from API request parameters.
 
-## Filtering
+## Installation
 
-Assuming that we have a cypher query:
+```shell
+pip install neo4j-filters
+```
+
+## Basic Usage
+
+The library provides individual functions for filters, sorting, and pagination, as well as a high-level `search_filter_sort_paginate` function.
+
+### search_filter_sort_paginate
+
+This is the easiest way to use the library if you are using a standard Neo4j driver session.
+
+```python
+from neo4j_filters import search_filter_sort_paginate
+
+# Example parameters from an API request
+filter_spec = {'field': 'name', 'op': 'contains', 'value': 'Alice'}
+sort_by = [{'field': 'name', 'direction': 'asc'}]
+
+result = search_filter_sort_paginate(
+    neo4j_session=session,
+    model_name='Person',
+    filter_spec=filter_spec,
+    page=1,
+    items_per_page=10,
+    sort_by=sort_by
+)
+
+# result is a dict:
+# {
+#   "items": [<Node...>, <Node...>],
+#   "itemsPerPage": 10,
+#   "page": 1,
+#   "total": 42
+# }
+```
+
+## Advanced Usage
+
+If you need more control, you can use the low-level functions.
+
+### Filtering
 
 ```python
 from neo4j_filters import apply_filters
 
-query = "MATCH (n:Person) WHERE n.name = $name RETURN n"
-filter_spec = [{'field': 'name', 'op': '==', 'value': 'name_1'}]
-filtered_query = apply_filters(query, filter_spec)
+query_context = {"Person": "n"}  # Maps Labels to aliases used in your MATCH
+filter_spec = [{'field': 'name', 'op': '==', 'value': 'Alice'}]
+
+where_clauses, params = apply_filters(query_context, filter_spec)
+
+# where_clauses: ["n.name = $p_0_0_..."]
+# params: {"p_0_0_...": "Alice"}
+
+cypher = f"MATCH (n:Person) WHERE {' AND '.join(where_clauses)} RETURN n"
+results = session.run(cypher, **params)
 ```
 
-## Sort
+### Sorting
 
 ```python
 from neo4j_filters import apply_sort
 
+query_context = {"Person": "n"}
+sort_spec = [{'field': 'name', 'direction': 'asc'}]
 
-# `query` should be a match cypher query
+sort_clauses = apply_sort(query_context, sort_spec)
+# sort_clauses: ["n.name ASC"]
 
-sort_spec = [
-    {'model': 'Foo', 'field': 'name', 'direction': 'asc'},
-    {'model': 'Bar', 'field': 'id', 'direction': 'desc'},
-]
-sorted_query = apply_sort(query, sort_spec)
-
-result = sorted_query.all()
+cypher = f"MATCH (n:Person) RETURN n ORDER BY {', '.join(sort_clauses)}"
 ```
 
-`apply_sort` will attempt to automatically join models to `query` if they're not already present and a model-specific sort is supplied. The behaviour is the same as in `apply_filters`.
-
-This allows flexibility for clients to sort by fields on related objects without specifying all possible joins on the server beforehand.
-
-## Pagination
+### Pagination
 
 ```python
 from neo4j_filters import apply_pagination
 
+# returns a SKIP/LIMIT dict and a Pagination namedtuple
+pagination_data, pagination = apply_pagination(page_number=2, page_size=10, total_results=100)
 
-# `query` should be a Neo4j query object
-
-query, pagination = apply_pagination(query, page_number=1, page_size=10)
-
-page_size, page_number, num_pages, total_results = pagination
-
-assert 10 == len(query)
-assert 10 == page_size == pagination.page_size
-assert 1 == page_number == pagination.page_number
-assert 3 == num_pages == pagination.num_pages
-assert 22 == total_results == pagination.total_results
+# pagination_data: {'skip': 10, 'limit': 10}
+# pagination attributes: page_number, page_size, num_pages, total_results
 ```
 
-## Filters format
+## Filter Format
 
-Filters must be provided in a list and will be applied sequentially. Each filter will be a dictionary element in that list, using the following format:
+Filters can be a single dictionary or a list of dictionaries.
 
-```python
-filter_spec = [
-    {'model': 'model_name', 'field': 'field_name', 'op': '==', 'value': 'field_value'},
-    {'model': 'model_name', 'field': 'field_2_name', 'op': '!=', 'value': 'field_2_value'},
-    # ...
-]
-```
+### Standard Operators
 
-The `model` key is optional if the original query being filtered only applies to one model.
-
-If there is only one filter, the containing list may be omitted:
-
-```python
-filter_spec = {'field': 'field_name', 'op': '==', 'value': 'field_value'}
-```
-
-Where `field` is the name of the field that will be filtered using the operator provided in `op` (optional, defaults to `==`) and the provided `value` (optional, depending on the operator).
-
-This is the list of operators that can be used:
-
-- `is_null`
-- `is_not_null`
 - `==`, `eq`
 - `!=`, `ne`
 - `>`, `gt`
 - `<`, `lt`
 - `>=`, `ge`
 - `<=`, `le`
-- `like`
-- `ilike`
-- `not_ilike`
-- `in`
-- `not_in`
-- `any`
-- `not_any`
-
-### any / not_any
-
-Neo4j specific operators allow to filter queries on properties of type `ARRAY`. Use `any` to filter if a value is present in an array and `not_any` if it's not.
+- `is_null`
+- `is_not_null`
+- `contains`
+- `starts_with`
+- `ends_with`
+- `like` / `ilike` (uses Neo4j regex `=~`)
+- `in` / `not_in`
 
 ### Boolean Functions
 
-`and`, `or`, and `not` functions can be used and nested within the filter specification:
+`and`, `or`, and `not` functions can be nested:
 
 ```python
-filter_spec = [
-    {
-        'or': [
-            {
-                'and': [
-                    {'field': 'field_name', 'op': '==', 'value': 'field_value'},
-                    {'field': 'field_2_name', 'op': '!=', 'value': 'field_2_value'},
-                ]
-            },
-            {
-                'not': [
-                    {'field': 'field_3_name', 'op': '==', 'value': 'field_3_value'}
-                ]
-            },
-        ],
+filter_spec = {
+    'or': [
+        {'field': 'age', 'op': '>', 'value': 18},
+        {'and': [
+            {'field': 'has_permission', 'op': '==', 'value': True},
+            {'field': 'role', 'op': '==', 'value': 'admin'}
+        ]}
+    ]
+}
+```
+
+### Relationship Filters
+
+You can filter nodes based on their relationships using the `relationship` key:
+
+```python
+filter_spec = {
+    "relationship": "FRIEND",
+    "direction": "out",             # 'out', 'in', or 'both' (default: 'out')
+    "target_model": "Person",       # Optional: Label of the related node
+    "value": {                      # Optional: Filters to apply to the related node
+        "field": "name", 
+        "op": "==", 
+        "value": "Alice"
     }
-]
+}
 ```
 
-Note: `or` and `and` must reference a list of at least one element. `not` must reference a list of exactly one element.
+This generates an `EXISTS { (n)-[:FRIEND]->(related:Person) WHERE ... }` subquery.
 
-## Sort format
+## Running Tests
 
-Sort elements must be provided as dictionaries in a list and will be applied sequentially:
-
-```python
-sort_spec = [
-    {'model': 'Foo', 'field': 'name', 'direction': 'asc'},
-    {'model': 'Bar', 'field': 'id', 'direction': 'desc'},
-    # ...
-]
-```
-
-Where `field` is the name of the field that will be sorted using the provided `direction`.
-
-The `model` key is optional if the original query being sorted only applies to one model.
-
-## Running tests
-
-The default configuration uses **[Neo4j](https://www.neo4j.com/)** to run the tests, with the following URIs:
+Start the support container:
 
 ```shell
-bolt://localhost:7687
+make container
 ```
 
-A test graph will be created, used during the tests and destroyed afterwards.
-
-Start support container:
+Then run tests (requires `pytest`):
 
 ```shell
-$ make container
+source .venv/bin/activate
+make test
 ```
-
-```shell
-$ pip install -U --editable ".[dev,mysql,postgresql]"
-$ # using default settings
-$ make test
-$ make coverage
-```
-
-## Neo4j support
-
-The following Neo4j versions are supported: `5.x`.
-
-## Changelog
 
 ## License
 
-MIT. See [LICENSE](https://github.com/foxalfabravo/neo4j-filters/blob/master/LICENSE) for details.
+MIT. See [LICENSE](LICENSE) for details.

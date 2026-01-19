@@ -116,6 +116,66 @@ class BooleanFilter(object):
         return "({})".format(joint.join(fragments)), all_params
 
 
+class RelationshipFilter(object):
+
+    def __init__(self, filter_spec):
+        self.filter_spec = filter_spec
+        if "relationship" not in filter_spec:
+            raise BadFilterFormat("`relationship` is a mandatory attribute.")
+        self.relationship = filter_spec["relationship"]
+        self.direction = filter_spec.get("direction", "out")
+        self.target_model = filter_spec.get("target_model")
+        self.value = filter_spec.get("value")
+
+    def format_for_cypher(self, query_context, default_model, param_prefix="p"):
+        source_alias = get_model_from_spec(
+            self.filter_spec, query_context, default_model
+        )
+        # Use a unique alias for the target node to avoid collisions in nested filters
+        target_alias = "rel_{}".format(param_prefix)
+
+        rel_cypher = "[:{}]".format(self.relationship)
+        
+        target_node = "({})".format(target_alias)
+        if self.target_model:
+            target_node = "({}:{})".format(target_alias, self.target_model)
+
+        if self.direction == "out":
+            pattern = "({})-{}->{}".format(source_alias, rel_cypher, target_node)
+        elif self.direction == "in":
+            pattern = "({})<-{}-{}".format(source_alias, rel_cypher, target_node)
+        elif self.direction == "both":
+            pattern = "({})-{}-{}".format(source_alias, rel_cypher, target_node)
+        else:
+            raise BadFilterFormat("Invalid direction `{}`".format(self.direction))
+
+        if not self.value:
+            # Optimization: if no filters and no target model, use anonymous node if no target model specified
+            if not self.target_model:
+                if self.direction == "out":
+                    p = "({})-{}->()".format(source_alias, rel_cypher)
+                elif self.direction == "in":
+                    p = "({})<-{}-()".format(source_alias, rel_cypher)
+                else:
+                    p = "({})-{}-()".format(source_alias, rel_cypher)
+                return "EXISTS {{ {} }}".format(p), {}
+            return "EXISTS {{ {} }}".format(pattern), {}
+
+        # Recursive call for nested filters
+        # We need a temporary context for the related node
+        related_query_context = {self.target_model or "Related": target_alias}
+
+        # apply_filters will call build_filters etc.
+        # We pass the current param_prefix to ensure uniqueness
+        clauses, params = apply_filters(related_query_context, self.value, param_prefix=param_prefix)
+
+        where_stmt = ""
+        if clauses:
+            where_stmt = " WHERE " + " AND ".join(clauses)
+
+        return "EXISTS {{ {}{} }}".format(pattern, where_stmt), params
+
+
 def _is_iterable_filter(filter_spec):
     return isinstance(filter_spec, Iterable) and not isinstance(
         filter_spec, (str, dict)
@@ -150,10 +210,13 @@ def build_filters(filter_spec):
                     BooleanFilter(boolean_function.operator, *build_filters(fn_args))
                 ]
 
+        if "relationship" in filter_spec:
+            return [RelationshipFilter(filter_spec)]
+
     return [Filter(filter_spec)]
 
 
-def apply_filters(query_context, filter_spec):
+def apply_filters(query_context, filter_spec, param_prefix="p"):
     """Apply filters to a Cypher query context.
 
     :param query_context:
@@ -162,6 +225,9 @@ def apply_filters(query_context, filter_spec):
 
     :param filter_spec:
         A dict or an iterable of dicts.
+
+    :param param_prefix:
+        Prefix for Cypher parameters.
 
     :returns:
         A tuple (cypher_where_clauses, parameters)
@@ -175,7 +241,7 @@ def apply_filters(query_context, filter_spec):
 
     for i, filter in enumerate(filters):
         fragment, params = filter.format_for_cypher(
-            query_context, default_model, "p{}".format(i)
+            query_context, default_model, "{}_{}".format(param_prefix, i)
         )
         cypher_filters.append(fragment)
         all_params.update(params)
