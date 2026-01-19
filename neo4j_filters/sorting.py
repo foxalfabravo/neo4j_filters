@@ -6,8 +6,15 @@ SORT_DESCENDING = "desc"
 
 
 class Sort(object):
+    """Represents a sorting criteria in a Cypher query."""
 
     def __init__(self, sort_spec):
+        """
+        Initialize a Sort object from a specification dictionary.
+
+        :param sort_spec: A dictionary with 'field' and 'direction' keys.
+        :raises BadSortFormat: If the specification is invalid.
+        """
         self.sort_spec = sort_spec
 
         if not isinstance(sort_spec, dict):
@@ -28,6 +35,13 @@ class Sort(object):
         self.direction = direction
 
     def format_for_cypher(self, query_context, default_model):
+        """
+        Produce a Cypher string for this sort criteria.
+
+        :param query_context: A dictionary mapping model names to aliases.
+        :param default_model: Default alias if none is specified in spec.
+        :returns: A string like "n.name ASC".
+        """
         model_alias = get_model_from_spec(self.sort_spec, query_context, default_model)
         field = Field(model_alias, self.field_name)
         cypher_field = field.get_cypher_field()
@@ -37,16 +51,17 @@ class Sort(object):
 
 
 def apply_sort(query_context, sort_spec):
-    """Apply sorting to a Cypher query context.
+    """
+    Apply sorting to a Cypher query context.
 
     :param query_context:
         A dictionary mapping model names to their Cypher aliases.
 
     :param sort_spec:
-        A list of dictionaries.
+        A dictionary or a list of dictionaries defining sort criteria.
 
     :returns:
-        A list of Cypher order by fragments.
+        A list of Cypher order by fragments (e.g., ["n.name ASC", "n.id DESC"]).
     """
     if isinstance(sort_spec, dict):
         sort_spec = [sort_spec]

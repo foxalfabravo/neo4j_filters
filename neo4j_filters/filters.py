@@ -15,6 +15,9 @@ BOOLEAN_FUNCTIONS = [
 
 
 class Operator(object):
+    """
+    Handles Cypher operators and their transformation to query fragments.
+    """
 
     OPERATORS = {
         "is_null": lambda f, v, p: "{} IS NULL".format(f),
@@ -41,6 +44,12 @@ class Operator(object):
     }
 
     def __init__(self, operator=None):
+        """
+        Initialize an Operator.
+
+        :param operator: String representation of the operator (e.g., '==', 'gt').
+        :raises BadFilterFormat: If the operator is not supported.
+        """
         if not operator:
             operator = "=="
 
@@ -52,8 +61,15 @@ class Operator(object):
 
 
 class Filter(object):
+    """Represents a simple attribute filter in a Cypher query."""
 
     def __init__(self, filter_spec):
+        """
+        Initialize a Filter from a specification dictionary.
+
+        :param filter_spec: A dictionary with 'field', 'op', and 'value' keys.
+        :raises BadFilterFormat: If the specification is invalid.
+        """
         self.filter_spec = filter_spec
 
         if not isinstance(filter_spec, dict):
@@ -73,6 +89,14 @@ class Filter(object):
             raise BadFilterFormat("`value` must be provided.")
 
     def format_for_cypher(self, query_context, default_model, param_prefix="p"):
+        """
+        Format the filter into a Cypher WHERE fragment and parameters.
+
+        :param query_context: Context mapping models to aliases.
+        :param default_model: Default alias to use.
+        :param param_prefix: Prefix for generated parameter names.
+        :returns: A tuple (cypher_fragment, parameters_dict).
+        """
         filter_spec = self.filter_spec
         model_alias = get_model_from_spec(filter_spec, query_context, default_model)
 
@@ -85,20 +109,33 @@ class Filter(object):
         if self.operator.operator in ["is_null", "is_not_null"]:
             return self.operator.function(cypher_field, None, None), {}
 
-        # For 'like', we might want to escape or transform SQL-like wildcards if the user expects them
-        # But here we just pass it as is, assuming regex or handling in the value
         return self.operator.function(cypher_field, self.value, param_name), {
             param_name: self.value
         }
 
 
 class BooleanFilter(object):
+    """Represents a boolean combination (AND, OR, NOT) of multiple filters."""
 
     def __init__(self, operator, *filters):
+        """
+        Initialize a BooleanFilter.
+
+        :param operator: The boolean operator ('AND', 'OR', 'NOT').
+        :param filters: Child filter objects.
+        """
         self.operator = operator  # 'AND', 'OR', 'NOT'
         self.filters = filters
 
     def format_for_cypher(self, query_context, default_model, param_prefix="p"):
+        """
+        Produce a combined Cypher fragment for all nested filters.
+
+        :param query_context: Context mapping models to aliases.
+        :param default_model: Default alias to use.
+        :param param_prefix: Prefix for generated parameter names.
+        :returns: A tuple (cypher_fragment, parameters_dict).
+        """
         fragments = []
         all_params = {}
 
@@ -117,8 +154,15 @@ class BooleanFilter(object):
 
 
 class RelationshipFilter(object):
+    """Represents a filter based on node relationships using Cypher EXISTS subqueries."""
 
     def __init__(self, filter_spec):
+        """
+        Initialize a RelationshipFilter from a specification dictionary.
+
+        :param filter_spec: Dictionary containing 'relationship', 'direction', 'target_model', etc.
+        :raises BadFilterFormat: If 'relationship' attribute is missing.
+        """
         self.filter_spec = filter_spec
         if "relationship" not in filter_spec:
             raise BadFilterFormat("`relationship` is a mandatory attribute.")
@@ -128,6 +172,14 @@ class RelationshipFilter(object):
         self.value = filter_spec.get("value")
 
     def format_for_cypher(self, query_context, default_model, param_prefix="p"):
+        """
+        Format the relationship filter into an EXISTS { ... } Cypher fragment.
+
+        :param query_context: Context mapping models to aliases.
+        :param default_model: Default alias to use.
+        :param param_prefix: Prefix for generated parameter names.
+        :returns: A tuple (cypher_fragment, parameters_dict).
+        """
         source_alias = get_model_from_spec(
             self.filter_spec, query_context, default_model
         )
@@ -150,7 +202,7 @@ class RelationshipFilter(object):
             raise BadFilterFormat("Invalid direction `{}`".format(self.direction))
 
         if not self.value:
-            # Optimization: if no filters and no target model, use anonymous node if no target model specified
+            # Optimization: if no filters and no target model, use anonymous node
             if not self.target_model:
                 if self.direction == "out":
                     p = "({})-{}->()".format(source_alias, rel_cypher)
@@ -162,10 +214,8 @@ class RelationshipFilter(object):
             return "EXISTS {{ {} }}".format(pattern), {}
 
         # Recursive call for nested filters
-        # We need a temporary context for the related node
         related_query_context = {self.target_model or "Related": target_alias}
 
-        # apply_filters will call build_filters etc.
         # We pass the current param_prefix to ensure uniqueness
         clauses, params = apply_filters(related_query_context, self.value, param_prefix=param_prefix)
 
@@ -177,12 +227,25 @@ class RelationshipFilter(object):
 
 
 def _is_iterable_filter(filter_spec):
+    """
+    Check if the filter specification is an iterable (but not a string or dict).
+
+    :param filter_spec: The specification to check.
+    :returns: Boolean.
+    """
     return isinstance(filter_spec, Iterable) and not isinstance(
         filter_spec, (str, dict)
     )
 
 
 def build_filters(filter_spec):
+    """
+    Recursively build Filter, BooleanFilter, or RelationshipFilter objects from a specification.
+
+    :param filter_spec: A dictionary or list of dictionaries.
+    :returns: A list of Filter-like objects.
+    :raises BadFilterFormat: If the format is invalid.
+    """
     if _is_iterable_filter(filter_spec):
         return list(chain.from_iterable(build_filters(item) for item in filter_spec))
 
@@ -217,7 +280,8 @@ def build_filters(filter_spec):
 
 
 def apply_filters(query_context, filter_spec, param_prefix="p"):
-    """Apply filters to a Cypher query context.
+    """
+    Apply filters to a Cypher query context.
 
     :param query_context:
         A dictionary mapping model names to their Cypher aliases.
@@ -227,7 +291,7 @@ def apply_filters(query_context, filter_spec, param_prefix="p"):
         A dict or an iterable of dicts.
 
     :param param_prefix:
-        Prefix for Cypher parameters.
+        Prefix for generated Cypher parameters.
 
     :returns:
         A tuple (cypher_where_clauses, parameters)

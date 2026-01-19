@@ -2,19 +2,40 @@ from .exceptions import BadQuery, BadSpec
 
 
 class Field(object):
+    """Represents a field in a Cypher query, associated with a model alias."""
 
     def __init__(self, model_alias, field_name):
-        self.model_alias = model_alias  # This is the variable name in Cypher, e.g., 'n' in 'MATCH (n:Person)'
+        """
+        Initialize a Field.
+
+        :param model_alias: The variable name in Cypher, e.g., 'n' in 'MATCH (n:Person)'
+        :param field_name: The name of the property on the node.
+        """
+        self.model_alias = model_alias
         self.field_name = field_name
 
     def get_cypher_field(self):
+        """
+        Return the Cypher representation of the field (e.g., 'n.name').
+
+        :returns: A string representing the field in Cypher.
+        """
         return "{}.{}".format(self.model_alias, self.field_name)
 
 
 def get_model_from_spec(spec, query, default_model=None):
     """
+    Identify the Cypher alias for a model based on the specification.
+
     In Cypher, we map 'model' (Label) to an alias.
-    'query' is expected to be a dict or object mapping Label -> Alias.
+    'query' is expected to be a dict mapping Label -> Alias.
+
+    :param spec: A dictionary containing an optional 'model' key.
+    :param query: A query context mapping model names to aliases.
+    :param default_model: An optional default alias if none is specified.
+    :returns: The Cypher alias for the model.
+    :raises BadQuery: If the query context is empty.
+    :raises BadSpec: If the model is not found or is ambiguous.
     """
     if not query:
         raise BadQuery("The query context is empty.")
@@ -34,6 +55,14 @@ def get_model_from_spec(spec, query, default_model=None):
 
 
 def get_default_model(query):
+    """
+    Get the default model alias from a query context.
+
+    If there is exactly one model in the context, it is returned.
+
+    :param query: A query context mapping model names to aliases.
+    :returns: The alias of the single model in the context, or None.
+    """
     if len(query) == 1:
         return list(query.values())[0]
     return None

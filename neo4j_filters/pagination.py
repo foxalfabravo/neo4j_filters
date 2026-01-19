@@ -6,10 +6,15 @@ from .exceptions import InvalidPage
 Pagination = namedtuple(
     "Pagination", ["page_number", "page_size", "num_pages", "total_results"]
 )
+"""
+Named tuple for pagination results.
+Contains: page_number, page_size, num_pages, total_results.
+"""
 
 
 def apply_pagination(page_number=None, page_size=None, total_results=None):
-    """Calculate pagination values for Cypher.
+    """
+    Calculate pagination values (SKIP/LIMIT) and metadata for Cypher.
 
     :param page_number:
         Page to be returned (starts and defaults to 1).

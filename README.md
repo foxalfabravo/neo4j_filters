@@ -1,12 +1,19 @@
 # NEO4j filters
 
 > Filter, sort and paginate Neo4j Cypher queries. Ideal for exposing these actions over a REST API.
+
 > Heavily inspired by [sqlalchemy-filters](https://github.com/juliotrigo/sqlalchemy-filters)
 
-This library helps you generate fragments for Cypher queries based on a simple, declarative dictionary format. It's particularly useful for building dynamic queries from API request parameters.
+> search_filter_sort_paginate inspiration comes from Netflix project https://github.com/Netflix/dispatch
+
+This library helps you generate fragments for Cypher queries based on a simple, declarative dictionary format. It aims to support building dynamic queries from API request parameters in a way similar to sqlalchemy-filters.
+
+**TEMPORARY WARNING**: The adaptation from sqlalchemy to cypher was performed using Gemini 3 Flash model and antigravity with knowledge of sqlalchemy but not so big of cypher . Use at your own risk. 
+
+TODO: Integration in progress.
 
 ## Installation
-
+TODO: library build process
 ```shell
 pip install neo4j-filters
 ```
@@ -35,6 +42,7 @@ result = search_filter_sort_paginate(
     sort_by=sort_by
 )
 
+# TODO: remove Nodes, convert back to model dict
 # result is a dict:
 # {
 #   "items": [<Node...>, <Node...>],

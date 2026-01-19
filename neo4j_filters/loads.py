@@ -3,8 +3,15 @@ from .models import get_model_from_spec, get_default_model
 
 
 class LoadOnly(object):
+    """Represents a set of fields to be loaded (returned) for a specific model."""
 
     def __init__(self, load_spec):
+        """
+        Initialize a LoadOnly object from a specification dictionary.
+
+        :param load_spec: A dictionary with a 'fields' key (list of field names).
+        :raises BadLoadFormat: If the specification is invalid.
+        """
         self.load_spec = load_spec
 
         if not isinstance(load_spec, dict):
@@ -20,6 +27,13 @@ class LoadOnly(object):
         self.field_names = field_names
 
     def format_for_cypher(self, query_context, default_model):
+        """
+        Produce a list of return fragments for Cypher.
+
+        :param query_context: A dictionary mapping model names to aliases.
+        :param default_model: Default alias if none is specified in spec.
+        :returns: A list of strings like ["n.id", "n.name"].
+        """
         model_alias = get_model_from_spec(self.load_spec, query_context, default_model)
 
         return [
@@ -28,10 +42,14 @@ class LoadOnly(object):
 
 
 def apply_loads(query_context, load_spec):
-    """Apply load restrictions to a Cypher query context.
+    """
+    Apply load restrictions (field selection) to a Cypher query context.
+
+    :param query_context:
+        A dictionary mapping model names to their Cypher aliases.
 
     :param load_spec:
-        A list of dictionaries or a list of field names.
+        A dictionary, list of dictionaries, or a simple list of field names.
 
     :returns:
         A list of Cypher return fragments (e.g., ["n.id", "n.name"]).
