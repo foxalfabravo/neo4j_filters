@@ -1,3 +1,6 @@
+"""
+Neo4j Filters library for filtering, sorting, and pagination of Cypher queries.
+"""
 from .filters import apply_filters  # noqa: F401
 from .loads import apply_loads  # noqa: F401
 from .pagination import apply_pagination  # noqa: F401

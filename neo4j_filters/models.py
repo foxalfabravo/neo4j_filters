@@ -1,7 +1,10 @@
+"""
+Internal representation of models and fields, and context management.
+"""
 from .exceptions import BadQuery, BadSpec
 
 
-class Field(object):
+class Field:  # pylint: disable=too-few-public-methods
     """Represents a field in a Cypher query, associated with a model alias."""
 
     def __init__(self, model_alias, field_name):
@@ -20,7 +23,7 @@ class Field(object):
 
         :returns: A string representing the field in Cypher.
         """
-        return "{}.{}".format(self.model_alias, self.field_name)
+        return f"{self.model_alias}.{self.field_name}"
 
 
 def get_model_from_spec(spec, query, default_model=None):
@@ -43,15 +46,15 @@ def get_model_from_spec(spec, query, default_model=None):
     model_name = spec.get("model")
     if model_name is not None:
         if model_name not in query:
-            raise BadSpec("The query does not contain model `{}`.".format(model_name))
+            raise BadSpec(f"The query does not contain model `{model_name}`.")
         return query[model_name]
-    else:
-        if len(query) == 1:
-            return list(query.values())[0]
-        elif default_model is not None:
-            return default_model
-        else:
-            raise BadSpec("Ambiguous spec. Please specify a model.")
+
+    if len(query) == 1:
+        return list(query.values())[0]
+    if default_model is not None:
+        return default_model
+
+    raise BadSpec("Ambiguous spec. Please specify a model.")
 
 
 def get_default_model(query):

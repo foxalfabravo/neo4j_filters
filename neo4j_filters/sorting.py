@@ -1,3 +1,6 @@
+"""
+Logic for building Cypher ORDER BY fragments.
+"""
 from .exceptions import BadSortFormat
 from .models import Field, get_model_from_spec, get_default_model
 
@@ -5,7 +8,7 @@ SORT_ASCENDING = "asc"
 SORT_DESCENDING = "desc"
 
 
-class Sort(object):
+class Sort:  # pylint: disable=too-few-public-methods
     """Represents a sorting criteria in a Cypher query."""
 
     def __init__(self, sort_spec):
@@ -19,17 +22,17 @@ class Sort(object):
 
         if not isinstance(sort_spec, dict):
             raise BadSortFormat(
-                "Sort spec `{}` should be a dictionary.".format(sort_spec)
+                f"Sort spec `{sort_spec}` should be a dictionary."
             )
 
         try:
             field_name = sort_spec["field"]
             direction = sort_spec["direction"]
-        except KeyError:
-            raise BadSortFormat("`field` and `direction` are mandatory attributes.")
+        except KeyError as exc:
+            raise BadSortFormat("`field` and `direction` are mandatory attributes.") from exc
 
         if direction not in [SORT_ASCENDING, SORT_DESCENDING]:
-            raise BadSortFormat("Direction `{}` not valid.".format(direction))
+            raise BadSortFormat(f"Direction `{direction}` not valid.")
 
         self.field_name = field_name
         self.direction = direction
@@ -47,7 +50,7 @@ class Sort(object):
         cypher_field = field.get_cypher_field()
 
         direction = "ASC" if self.direction == SORT_ASCENDING else "DESC"
-        return "{} {}".format(cypher_field, direction)
+        return f"{cypher_field} {direction}"
 
 
 def apply_sort(query_context, sort_spec):

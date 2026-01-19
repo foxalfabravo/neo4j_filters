@@ -3,7 +3,7 @@ from neo4j_filters.exceptions import BadSortFormat, BadSpec
 from neo4j_filters.sorting import apply_sort
 
 
-class TestSortNotApplied(object):
+class TestSortNotApplied:
 
     def test_no_sort_provided(self):
         query_context = {"Bar": "b"}
@@ -52,7 +52,7 @@ class TestSortNotApplied(object):
         assert "Direction `invalid_direction` not valid." == str(err.value)
 
 
-class TestSortApplied(object):
+class TestSortApplied:
 
     def test_single_sort_field_asc(self):
         query_context = {"Bar": "b"}

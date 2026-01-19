@@ -1,7 +1,7 @@
 # from sqlalchemy import Column, Date, DateTime, ForeignKey, Integer, String, Time
 
 
-# class Base(object):
+# class Base:
 #     id = Column(Integer, primary_key=True)
 #     name = Column(String(50), nullable=False)
 #     count = Column(Integer, nullable=True)

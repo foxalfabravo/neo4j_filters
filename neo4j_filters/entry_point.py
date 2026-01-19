@@ -1,3 +1,6 @@
+"""
+Entry point for the high-level search_filter_sort_paginate function.
+"""
 import json
 import logging
 from .filters import apply_filters
@@ -8,7 +11,7 @@ from .exceptions import FieldNotFound, BadFilterFormat
 log = logging.getLogger(__name__)
 
 
-def search_filter_sort_paginate(
+def search_filter_sort_paginate(  # pylint: disable=too-many-locals,too-many-arguments,too-many-positional-arguments
     neo4j_session,
     model_name,
     filter_spec=None,
@@ -46,14 +49,14 @@ def search_filter_sort_paginate(
 
         where_stmt = ""
         if where_clauses:
-            where_stmt = " WHERE " + " AND ".join(where_clauses)
+            where_stmt = f" WHERE {' AND '.join(where_clauses)}"
 
         # 3. Apply Sorting
         order_by_stmt = ""
         if sort_by:
             sort_clauses = apply_sort(query_context, sort_by)
             if sort_clauses:
-                order_by_stmt = " ORDER BY " + ", ".join(sort_clauses)
+                order_by_stmt = f" ORDER BY {', '.join(sort_clauses)}"
 
         # 4. Handle Pagination (Skip/Limit)
         # To get total results, we might need a separate count query or use collect/count
@@ -89,9 +92,9 @@ def search_filter_sort_paginate(
             "total": pagination.total_results,
         }
 
-    except (FieldNotFound, BadFilterFormat) as e:
-        log.error(f"Error building or applying filters: {str(e)}")
-        raise e
-    except Exception as e:
-        log.error(f"Unexpected error in search_filter_sort_paginate: {str(e)}")
-        raise e
+    except (FieldNotFound, BadFilterFormat):
+        log.error("Error building or applying filters")
+        raise
+    except Exception:
+        log.error("Unexpected error in search_filter_sort_paginate")
+        raise

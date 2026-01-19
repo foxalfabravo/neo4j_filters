@@ -8,7 +8,7 @@ Pagination = namedtuple(
 )
 
 
-class TestWrongPagination(object):
+class TestWrongPagination:
 
     @pytest.mark.parametrize(
         "page_number, page_size",
@@ -53,7 +53,7 @@ class TestWrongPagination(object):
         assert str(err.value) == expected_error
 
 
-class TestPaginationCalculations(object):
+class TestPaginationCalculations:
 
     def test_no_pagination_info_provided(self):
         page_size = None

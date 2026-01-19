@@ -3,7 +3,7 @@ from neo4j_filters.exceptions import BadLoadFormat, BadSpec
 from neo4j_filters.loads import apply_loads
 
 
-class TestLoadNotApplied(object):
+class TestLoadNotApplied:
 
     @pytest.mark.parametrize("spec", [1, []])
     def test_wrong_spec_format(self, spec):
@@ -27,7 +27,7 @@ class TestLoadNotApplied(object):
         assert expected_error == str(err.value)
 
 
-class TestLoadsApplied(object):
+class TestLoadsApplied:
 
     def test_no_load_provided(self):
         query_context = {"Bar": "b"}

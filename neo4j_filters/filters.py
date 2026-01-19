@@ -1,3 +1,6 @@
+"""
+Logic for building and applying Cypher WHERE filters.
+"""
 from collections import namedtuple
 from collections.abc import Iterable
 from itertools import chain
@@ -14,33 +17,33 @@ BOOLEAN_FUNCTIONS = [
 ]
 
 
-class Operator(object):
+class Operator:  # pylint: disable=too-few-public-methods
     """
     Handles Cypher operators and their transformation to query fragments.
     """
 
     OPERATORS = {
-        "is_null": lambda f, v, p: "{} IS NULL".format(f),
-        "is_not_null": lambda f, v, p: "{} IS NOT NULL".format(f),
-        "==": lambda f, v, p: "{} = ${}".format(f, p),
-        "eq": lambda f, v, p: "{} = ${}".format(f, p),
-        "!=": lambda f, v, p: "{} <> ${}".format(f, p),
-        "ne": lambda f, v, p: "{} <> ${}".format(f, p),
-        ">": lambda f, v, p: "{} > ${}".format(f, p),
-        "gt": lambda f, v, p: "{} > ${}".format(f, p),
-        "<": lambda f, v, p: "{} < ${}".format(f, p),
-        "lt": lambda f, v, p: "{} < ${}".format(f, p),
-        ">=": lambda f, v, p: "{} >= ${}".format(f, p),
-        "ge": lambda f, v, p: "{} >= ${}".format(f, p),
-        "<=": lambda f, v, p: "{} <= ${}".format(f, p),
-        "le": lambda f, v, p: "{} <= ${}".format(f, p),
-        "like": lambda f, v, p: "{} =~ ${}".format(f, p),
-        "ilike": lambda f, v, p: "{} =~ ('(?i)' + ${})".format(f, p),
-        "contains": lambda f, v, p: "{} CONTAINS ${}".format(f, p),
-        "starts_with": lambda f, v, p: "{} STARTS WITH ${}".format(f, p),
-        "ends_with": lambda f, v, p: "{} ENDS WITH ${}".format(f, p),
-        "in": lambda f, v, p: "{} IN ${}".format(f, p),
-        "not_in": lambda f, v, p: "NOT ({} IN ${})".format(f, p),
+        "is_null": lambda f, v, p: f"{f} IS NULL",
+        "is_not_null": lambda f, v, p: f"{f} IS NOT NULL",
+        "==": lambda f, v, p: f"{f} = ${p}",
+        "eq": lambda f, v, p: f"{f} = ${p}",
+        "!=": lambda f, v, p: f"{f} <> ${p}",
+        "ne": lambda f, v, p: f"{f} <> ${p}",
+        ">": lambda f, v, p: f"{f} > ${p}",
+        "gt": lambda f, v, p: f"{f} > ${p}",
+        "<": lambda f, v, p: f"{f} < ${p}",
+        "lt": lambda f, v, p: f"{f} < ${p}",
+        ">=": lambda f, v, p: f"{f} >= ${p}",
+        "ge": lambda f, v, p: f"{f} >= ${p}",
+        "<=": lambda f, v, p: f"{f} <= ${p}",
+        "le": lambda f, v, p: f"{f} <= ${p}",
+        "like": lambda f, v, p: f"{f} =~ ${p}",
+        "ilike": lambda f, v, p: f"{f} =~ ('(?i)' + ${p})",
+        "contains": lambda f, v, p: f"{f} CONTAINS ${p}",
+        "starts_with": lambda f, v, p: f"{f} STARTS WITH ${p}",
+        "ends_with": lambda f, v, p: f"{f} ENDS WITH ${p}",
+        "in": lambda f, v, p: f"{f} IN ${p}",
+        "not_in": lambda f, v, p: f"NOT ({f} IN ${p})",
     }
 
     def __init__(self, operator=None):
@@ -54,13 +57,13 @@ class Operator(object):
             operator = "=="
 
         if operator not in self.OPERATORS:
-            raise BadFilterFormat("Operator `{}` not valid.".format(operator))
+            raise BadFilterFormat(f"Operator `{operator}` not valid.")
 
         self.operator = operator
         self.function = self.OPERATORS[operator]
 
 
-class Filter(object):
+class Filter:  # pylint: disable=too-few-public-methods
     """Represents a simple attribute filter in a Cypher query."""
 
     def __init__(self, filter_spec):
@@ -74,7 +77,7 @@ class Filter(object):
 
         if not isinstance(filter_spec, dict):
             raise BadFilterFormat(
-                "Filter spec `{}` should be a dictionary.".format(filter_spec)
+                f"Filter spec `{filter_spec}` should be a dictionary."
             )
 
         if "field" not in filter_spec:
@@ -104,7 +107,7 @@ class Filter(object):
         field = Field(model_alias, field_name)
         cypher_field = field.get_cypher_field()
 
-        param_name = "{}_{}".format(param_prefix, id(self))
+        param_name = f"{param_prefix}_{id(self)}"
 
         if self.operator.operator in ["is_null", "is_not_null"]:
             return self.operator.function(cypher_field, None, None), {}
@@ -114,7 +117,7 @@ class Filter(object):
         }
 
 
-class BooleanFilter(object):
+class BooleanFilter:  # pylint: disable=too-few-public-methods
     """Represents a boolean combination (AND, OR, NOT) of multiple filters."""
 
     def __init__(self, operator, *filters):
@@ -139,21 +142,21 @@ class BooleanFilter(object):
         fragments = []
         all_params = {}
 
-        for i, filter in enumerate(self.filters):
-            fragment, params = filter.format_for_cypher(
-                query_context, default_model, "{}_{}".format(param_prefix, i)
+        for i, filter_obj in enumerate(self.filters):
+            fragment, params = filter_obj.format_for_cypher(
+                query_context, default_model, f"{param_prefix}_{i}"
             )
             fragments.append(fragment)
             all_params.update(params)
 
         if self.operator == "NOT":
-            return "NOT ({})".format(fragments[0]), all_params
+            return f"NOT ({fragments[0]})", all_params
 
-        joint = " {} ".format(self.operator)
-        return "({})".format(joint.join(fragments)), all_params
+        joint = f" {self.operator} "
+        return f"({joint.join(fragments)})", all_params
 
 
-class RelationshipFilter(object):
+class RelationshipFilter:  # pylint: disable=too-few-public-methods
     """Represents a filter based on node relationships using Cypher EXISTS subqueries."""
 
     def __init__(self, filter_spec):
@@ -184,46 +187,47 @@ class RelationshipFilter(object):
             self.filter_spec, query_context, default_model
         )
         # Use a unique alias for the target node to avoid collisions in nested filters
-        target_alias = "rel_{}".format(param_prefix)
+        target_alias = f"rel_{param_prefix}"
 
-        rel_cypher = "[:{}]".format(self.relationship)
-        
-        target_node = "({})".format(target_alias)
+        rel_cypher = f"[:{self.relationship}]"
+
+        target_node = f"({target_alias})"
         if self.target_model:
-            target_node = "({}:{})".format(target_alias, self.target_model)
+            target_node = f"({target_alias}:{self.target_model})"
 
         if self.direction == "out":
-            pattern = "({})-{}->{}".format(source_alias, rel_cypher, target_node)
+            pattern = f"({source_alias})-{rel_cypher}->{target_node}"
         elif self.direction == "in":
-            pattern = "({})<-{}-{}".format(source_alias, rel_cypher, target_node)
+            pattern = f"({source_alias})<-{rel_cypher}-{target_node}"
         elif self.direction == "both":
-            pattern = "({})-{}-{}".format(source_alias, rel_cypher, target_node)
+            pattern = f"({source_alias})-{rel_cypher}-{target_node}"
         else:
-            raise BadFilterFormat("Invalid direction `{}`".format(self.direction))
+            raise BadFilterFormat(f"Invalid direction `{self.direction}`")
 
         if not self.value:
             # Optimization: if no filters and no target model, use anonymous node
             if not self.target_model:
                 if self.direction == "out":
-                    p = "({})-{}->()".format(source_alias, rel_cypher)
+                    p = f"({source_alias})-{rel_cypher}->()"
                 elif self.direction == "in":
-                    p = "({})<-{}-()".format(source_alias, rel_cypher)
+                    p = f"({source_alias})<-{rel_cypher}-()"
                 else:
-                    p = "({})-{}-()".format(source_alias, rel_cypher)
-                return "EXISTS {{ {} }}".format(p), {}
-            return "EXISTS {{ {} }}".format(pattern), {}
+                    p = f"({source_alias})-{rel_cypher}-()"
+                return f"EXISTS {{ {p} }}", {}
+            return f"EXISTS {{ {pattern} }}", {}
 
         # Recursive call for nested filters
         related_query_context = {self.target_model or "Related": target_alias}
 
         # We pass the current param_prefix to ensure uniqueness
-        clauses, params = apply_filters(related_query_context, self.value, param_prefix=param_prefix)
+        clauses, params = apply_filters(related_query_context, self.value,
+                                        param_prefix=param_prefix)
 
         where_stmt = ""
         if clauses:
-            where_stmt = " WHERE " + " AND ".join(clauses)
+            where_stmt = f" WHERE {' AND '.join(clauses)}"
 
-        return "EXISTS {{ {}{} }}".format(pattern, where_stmt), params
+        return f"EXISTS {{ {pattern}{where_stmt} }}", params
 
 
 def _is_iterable_filter(filter_spec):
@@ -238,7 +242,7 @@ def _is_iterable_filter(filter_spec):
     )
 
 
-def build_filters(filter_spec):
+def build_filters(filter_spec):  # pylint: disable=too-many-branches,too-many-return-statements
     """
     Recursively build Filter, BooleanFilter, or RelationshipFilter objects from a specification.
 
@@ -256,17 +260,15 @@ def build_filters(filter_spec):
 
                 if not _is_iterable_filter(fn_args):
                     raise BadFilterFormat(
-                        "`{}` value must be an iterable".format(boolean_function.key)
+                        f"`{boolean_function.key}` value must be an iterable"
                     )
                 if boolean_function.only_one_arg and len(fn_args) != 1:
                     raise BadFilterFormat(
-                        "`{}` must have one argument".format(boolean_function.key)
+                        f"`{boolean_function.key}` must have one argument"
                     )
                 if not boolean_function.only_one_arg and len(fn_args) < 1:
                     raise BadFilterFormat(
-                        "`{}` must have one or more arguments".format(
-                            boolean_function.key
-                        )
+                        f"`{boolean_function.key}` must have one or more arguments"
                     )
 
                 return [
@@ -303,9 +305,9 @@ def apply_filters(query_context, filter_spec, param_prefix="p"):
     cypher_filters = []
     all_params = {}
 
-    for i, filter in enumerate(filters):
-        fragment, params = filter.format_for_cypher(
-            query_context, default_model, "{}_{}".format(param_prefix, i)
+    for i, filter_obj in enumerate(filters):
+        fragment, params = filter_obj.format_for_cypher(
+            query_context, default_model, f"{param_prefix}_{i}"
         )
         cypher_filters.append(fragment)
         all_params.update(params)

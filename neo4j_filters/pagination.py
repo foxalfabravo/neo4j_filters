@@ -1,3 +1,6 @@
+"""
+Logic for calculating Cypher SKIP and LIMIT values.
+"""
 import math
 from collections import namedtuple
 
@@ -34,10 +37,10 @@ def apply_pagination(page_number=None, page_size=None, total_results=None):
         page_number = 1
 
     if page_number < 1:
-        raise InvalidPage("Page number should be positive: {}".format(page_number))
+        raise InvalidPage(f"Page number should be positive: {page_number}")
 
     if page_size is not None and page_size < 0:
-        raise InvalidPage("Page size should not be negative: {}".format(page_size))
+        raise InvalidPage(f"Page size should not be negative: {page_size}")
 
     skip = (page_number - 1) * page_size if page_size is not None else 0
     limit = page_size

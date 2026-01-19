@@ -1,8 +1,11 @@
+"""
+Logic for field selection (load restrictions) in Cypher queries.
+"""
 from .exceptions import BadLoadFormat
 from .models import get_model_from_spec, get_default_model
 
 
-class LoadOnly(object):
+class LoadOnly:  # pylint: disable=too-few-public-methods
     """Represents a set of fields to be loaded (returned) for a specific model."""
 
     def __init__(self, load_spec):
@@ -16,13 +19,13 @@ class LoadOnly(object):
 
         if not isinstance(load_spec, dict):
             raise BadLoadFormat(
-                "Load spec `{}` should be a dictionary.".format(load_spec)
+                f"Load spec `{load_spec}` should be a dictionary."
             )
 
         try:
             field_names = load_spec["fields"]
-        except KeyError:
-            raise BadLoadFormat("`fields` is a mandatory attribute.")
+        except KeyError as exc:
+            raise BadLoadFormat("`fields` is a mandatory attribute.") from exc
 
         self.field_names = field_names
 
@@ -37,7 +40,7 @@ class LoadOnly(object):
         model_alias = get_model_from_spec(self.load_spec, query_context, default_model)
 
         return [
-            "{}.{}".format(model_alias, field_name) for field_name in self.field_names
+            f"{model_alias}.{field_name}" for field_name in self.field_names
         ]
 
 
